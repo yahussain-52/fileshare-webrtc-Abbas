@@ -2375,3 +2375,21 @@ a:focus-visible {
     }
 
 }
+/* ============================================================
+   AUTHOR SIGNATURE
+   ============================================================ */
+
+.author-signature {
+    color: var(--text-muted);
+
+    font-size: 9px;
+
+    white-space: nowrap;
+}
+
+
+.author-signature strong {
+    color: var(--text-secondary);
+
+    font-weight: 800;
+}
