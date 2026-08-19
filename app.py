@@ -45,7 +45,7 @@ app.config["SECRET_KEY"] = os.environ.get(
 socketio = SocketIO(
     app,
     cors_allowed_origins="*",
-    async_mode="eventlet",
+    async_mode="threading",
 )
 
 
