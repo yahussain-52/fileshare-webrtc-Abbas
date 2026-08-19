@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <meta
+        name="description"
+        content="Private peer-to-peer file sharing with WebRTC."
+    >
+
+    <meta
+        name="theme-color"
+        content="#0f172a"
+    >
+
+    <title>
+        FileShare
+    </title>
+
+
+    <!-- =====================================================
+         FONT
+         ===================================================== -->
+
+    <link
+        rel="preconnect"
+        href="https://fonts.googleapis.com"
+    >
+
+    <link
+        rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossorigin
+    >
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+
+
+    <!-- =====================================================
+         FONT AWESOME
+         ===================================================== -->
+
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    >
+
+
+    <!-- =====================================================
+         APPLICATION CSS
+         ===================================================== -->
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+
+</head>
+
+
+<body>
+
+
+    <!-- =====================================================
+         APPLICATION CONFIGURATION
+
+         JavaScript files read this element.
+
+         IMPORTANT:
+         Keep this BEFORE app.js / room.js / webrtc.js.
+         ===================================================== -->
+
+    <script
+        id="fileshare-config"
+        type="application/json"
+    >
+        {
+            "roomId": {{ share_id|tojson if share_id else "null" }},
+            "initialSnippet": {{ snippet|default("")|tojson }}
+        }
+    </script>
+
+
+    <!-- =====================================================
+         PAGE
+         ===================================================== -->
+
+    <main class="app-container">
+
+
+        <!-- =================================================
+             TOP NAVIGATION
+             ================================================= -->
+
+        <header class="topbar">
+
+            <div class="brand">
+
+                <div class="brand-icon">
+                    <i class="fas fa-share-nodes"></i>
+                </div>
+
+                <div class="brand-text">
+
+                    <div class="brand-name">
+                        FileShare
+                    </div>
+
+                    <div class="brand-subtitle">
+                        Peer-to-peer sharing
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {% if share_id %}
+
+            <div
+                id="connectionStatus"
+                class="connection-status connecting"
+            >
+
+                <span
+                    id="connectionDot"
+                    class="connection-dot connecting"
+                ></span>
+
+                <span id="connectionText">
+                    Connecting...
+                </span>
+
+            </div>
+
+            {% endif %}
+
+        </header>
+
+
+        <!-- =================================================
+             ROOM NOT FOUND
+             ================================================= -->
+
+        {% if room_not_found %}
+
+        <section class="hero-card error-card">
+
+            <div class="hero-icon">
+                <i class="fas fa-link-slash"></i>
+            </div>
+
+            <h1>
+                Room not found
+            </h1>
+
+            <p>
+                This room may have expired or does not exist.
+            </p>
+
+            <a
+                href="{{ url_for('index') }}"
+                class="primary-button"
+            >
+                <i class="fas fa-plus"></i>
+                Create New Room
+            </a>
+
+        </section>
+
+
+        {% elif not share_id %}
+
+
+        <!-- =================================================
+             LANDING / CREATE ROOM
+             ================================================= -->
+
+        <section class="hero-card">
+
+            <div class="hero-icon">
+                <i class="fas fa-share-nodes"></i>
+            </div>
+
+            <h1>
+                Share files directly.
+            </h1>
+
+            <p>
+                Create a private room and transfer files
+                directly between browsers using WebRTC.
+            </p>
+
+
+            <form
+                action="{{ url_for('create_new_room') }}"
+                method="POST"
+                class="create-room-form"
+            >
+
+                <div class="input-group">
+
+                    <label
+                        for="share_name"
+                    >
+                        Room name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="share_name"
+                        name="share_name"
+                        placeholder="my-room"
+                        maxlength="32"
+                        pattern="[A-Za-z0-9_.-]+"
+                        autocomplete="off"
+                    >
+
+                    <small>
+                        Optional. Use letters, numbers,
+                        hyphen, underscore or dot.
+                    </small>
+
+                </div>
+
+
+                <button
+                    type="submit"
+                    class="primary-button create-button"
+                >
+
+                    <i class="fas fa-plus"></i>
+
+                    Create Room
+
+                </button>
+
+            </form>
+
+
+            <!-- Privacy information -->
+
+            <div class="privacy-note">
+
+                <div class="privacy-item">
+
+                    <i class="fas fa-server"></i>
+
+                    <span>
+                        No file storage
+                    </span>
+
+                </div>
+
+
+                <div class="privacy-item">
+
+                    <i class="fas fa-network-wired"></i>
+
+                    <span>
+                        Peer-to-peer transfer
+                    </span>
+
+                </div>
+
+
+                <div class="privacy-item">
+
+                    <i class="fas fa-bolt"></i>
+
+                    <span>
+                        Live sharing
+                    </span>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        {% else %}
+
+
+        <!-- =================================================
+             ROOM HEADER
+             ================================================= -->
+
+        <section class="room-header">
+
+            <div class="room-title-area">
+
+                <div class="room-label">
+                    PRIVATE ROOM
+                </div>
+
+                <h1>
+                    <i class="fas fa-lock"></i>
+
+                    <span id="roomId">
+                        {{ share_id }}
+                    </span>
+                </h1>
+
+            </div>
+
+
+            <div class="room-meta">
+
+
+                <!-- Active users -->
+
+                <div class="room-stat">
+
+                    <i class="fas fa-users"></i>
+
+                    <span
+                        id="userCountNumber"
+                    >
+                        0
+                    </span>
+
+                    <span>
+                        users
+                    </span>
+
+                </div>
+
+
+                <!-- P2P -->
+
+                <div
+                    id="p2pStatus"
+                    class="p2p-status"
+                >
+
+                    <i class="fas fa-circle"></i>
+
+                    Waiting for peer
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             SHARE LINK
+             ================================================= -->
+
+        <section class="share-link-card">
+
+            <div class="share-link-content">
+
+                <div class="share-link-icon">
+
+                    <i class="fas fa-link"></i>
+
+                </div>
+
+
+                <div class="share-link-info">
+
+                    <div class="share-link-title">
+                        Share this room
+                    </div>
+
+                    <div class="share-link-subtitle">
+                        Anyone with this link can join.
+                    </div>
+
+                </div>
+
+
+                <div class="share-link-control">
+
+                    <input
+                        id="shareLinkInput"
+                        type="text"
+                        readonly
+                        value=""
+                        aria-label="Share room link"
+                    >
+
+
+                    <button
+                        id="copyLinkButton"
+                        type="button"
+                        class="secondary-button"
+                    >
+
+                        <i class="fas fa-copy"></i>
+
+                        Copy
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================================
+             MAIN GRID
+             ================================================= -->
+
+        <section class="room-grid">
+
+
+            <!-- =============================================
+                 LIVE TEXT
+                 ============================================= -->
+
+            <div class="panel snippet-panel">
+
+
+                <div class="panel-header">
+
+                    <div>
+
+                        <div class="panel-title">
+
+                            <i class="fas fa-pen"></i>
+
+                            Live Text
+
+                        </div>
+
+                        <div class="panel-subtitle">
+
+                            Type here and everyone in the
+                            room sees it instantly.
+
+                        </div>
+
+                    </div>
+
+
+                    <div
+                        id="textLiveIndicator"
+                        class="live-indicator"
+                    >
+
+                        <span></span>
+
+                        LIVE
+
+                    </div>
+
+                </div>
+
+
+                <div class="snippet-editor-wrapper">
+
+                    <textarea
+                        id="snippetTextarea"
+                        class="snippet-editor"
+                        placeholder="Type something to share..."
+                        spellcheck="false"
+                    >{{ snippet|default("") }}</textarea>
+
+                </div>
+
+
+                <div class="snippet-footer">
+
+                    <span
+                        id="textSaveStatus"
+                        class="text-save-status"
+                    >
+                        Ready
+                    </span>
+
+
+                    <span class="snippet-hint">
+
+                        <i class="fas fa-bolt"></i>
+
+                        Synced live
+
+                    </span>
+
+                </div>
+
+
+                <!-- Optional preview -->
+
+                <div class="snippet-preview">
+
+                    <div class="preview-header">
+
+                        <span>
+                            Shared preview
+                        </span>
+
+                    </div>
+
+                    <div
+                        id="snippetDisplay"
+                        class="snippet-display"
+                    >
+
+                        {% if snippet %}
+
+                            {{ snippet }}
+
+                        {% else %}
+
+                            <span class="empty-snippet">
+                                Nothing shared yet.
+                            </span>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- =============================================
+                 FILE TRANSFER
+                 ============================================= -->
+
+            <div class="panel transfer-panel">
+
+
+                <div class="panel-header">
+
+                    <div>
+
+                        <div class="panel-title">
+
+                            <i class="fas fa-file-arrow-up"></i>
+
+                            File Transfer
+
+                        </div>
+
+                        <div class="panel-subtitle">
+
+                            Files travel directly between
+                            connected browsers.
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="transfer-counter">
+
+                        <span
+                            id="transferCount"
+                        >
+                            0
+                        </span>
+
+                        transfers
+
+                    </div>
+
+                </div>
+
+
+                <!-- =========================================
+                     DROP ZONE
+                     ========================================= -->
+
+                <div
+                    id="dropZone"
+                    class="drop-zone"
+                >
+
+                    <div class="drop-zone-icon">
+
+                        <i class="fas fa-cloud-arrow-up"></i>
+
+                    </div>
+
+
+                    <div class="drop-zone-title">
+
+                        Drop files here
+
+                    </div>
+
+
+                    <div class="drop-zone-subtitle">
+
+                        or choose files from your device
+
+                    </div>
+
+
+                    <button
+                        id="selectFilesButton"
+                        type="button"
+                        class="primary-button"
+                    >
+
+                        <i class="fas fa-folder-open"></i>
+
+                        Select Files
+
+                    </button>
+
+
+                    <div class="drop-zone-limit">
+
+                        Maximum file size: 1 GB
+
+                    </div>
+
+
+                    <input
+                        id="fileInput"
+                        type="file"
+                        multiple
+                        hidden
+                    >
+
+                </div>
+
+
+                <!-- =========================================
+                     TRANSFER LIST
+                     ========================================= -->
+
+                <div
+                    id="transferList"
+                    class="transfer-list"
+                >
+
+                    <div
+                        id="emptyFiles"
+                        class="empty-files"
+                    >
+
+                        <div class="empty-files-icon">
+
+                            <i class="fas fa-file-circle-question"></i>
+
+                        </div>
+
+                        <div class="empty-files-title">
+
+                            No transfers yet
+
+                        </div>
+
+                        <div class="empty-files-subtitle">
+
+                            Select a file to start a
+                            peer-to-peer transfer.
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+        </section>
+
+
+        <!-- =================================================
+             PRIVACY / TECH INFO
+             ================================================= -->
+
+        <section class="info-grid">
+
+
+            <div class="info-card">
+
+                <div class="info-icon">
+
+                    <i class="fas fa-server"></i>
+
+                </div>
+
+                <div class="info-content">
+
+                    <div class="info-title">
+                        No file storage
+                    </div>
+
+                    <div class="info-text">
+                        The application server does not
+                        store your uploaded files.
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="info-card">
+
+                <div class="info-icon">
+
+                    <i class="fas fa-arrows-left-right"></i>
+
+                </div>
+
+                <div class="info-content">
+
+                    <div class="info-title">
+                        Direct transfer
+                    </div>
+
+                    <div class="info-text">
+                        Files are transferred through
+                        a WebRTC DataChannel.
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="info-card">
+
+                <div class="info-icon">
+
+                    <i class="fas fa-shield-halved"></i>
+
+                </div>
+
+                <div class="info-content">
+
+                    <div class="info-title">
+                        Encrypted connection
+                    </div>
+
+                    <div class="info-text">
+                        WebRTC provides encrypted peer
+                        connections between browsers.
+                    </div>
+
+                </div>
+
+            </div>
+
+
+        </section>
+
+
+        {% endif %}
+
+
+        <!-- =================================================
+             FOOTER
+             ================================================= -->
+
+        <footer class="footer">
+
+            <div>
+
+                FileShare
+
+                <span>
+                    ·
+                </span>
+
+                Browser-to-browser sharing
+
+            </div>
+
+
+            <div>
+
+                No persistent file storage
+
+            </div>
+
+        </footer>
+
+
+    </main>
+
+
+    <!-- =====================================================
+         TOAST
+         ===================================================== -->
+
+    <div
+        id="toast"
+        class="toast"
+        role="status"
+        aria-live="polite"
+    ></div>
+
+
+    <!-- =====================================================
+         SOCKET.IO CLIENT
+         ===================================================== -->
+
+    <script
+        src="https://cdn.socket.io/4.7.5/socket.io.min.js"
+    ></script>
+
+
+    <!-- =====================================================
+         APPLICATION JAVASCRIPT
+
+         IMPORTANT ORDER:
+
+         1. app.js
+         2. room.js
+         3. webrtc.js
+
+         app.js      -> UI / file selection
+         room.js     -> Socket.IO / room state
+         webrtc.js   -> P2P file transfer
+         ===================================================== -->
+
+    <script
+        src="{{ url_for('static', filename='js/app.js') }}"
+    ></script>
+
+
+    <script
+        src="{{ url_for('static', filename='js/room.js') }}"
+    ></script>
+
+
+    <script
+        src="{{ url_for('static', filename='js/webrtc.js') }}"
+    ></script>
+
+
+</body>
+
+</html>
